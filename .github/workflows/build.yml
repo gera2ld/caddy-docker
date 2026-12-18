@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
+        description: Caddy version, e.g. 2.10.2
         required: true
+  # Sent by check.sh when Caddy publishes a new release
   repository_dispatch:
     types:
       - build
@@ -13,34 +15,39 @@ env:
   IMAGE_NAME: gera2ld/caddy
 
 jobs:
-  build-caddy:
+  build-binaries:
     permissions:
       contents: read
-      # packages: write # Needed if pushing to GitHub Container Registry
 
     runs-on: ubuntu-latest
 
     if: ${{ github.event.client_payload.version || github.event.inputs.version }}
 
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - uses: extractions/setup-just@v4
+
       - name: Check version
+        id: version
         run: |
           echo Preparing version: $VERSION
           if curl -fs https://hub.docker.com/v2/repositories/$IMAGE_NAME/tags/$VERSION > /dev/null; then
             echo WARNING: Version exists: $VERSION
           fi
-          echo VERSION=$VERSION >> $GITHUB_ENV
+          echo version=$VERSION >> $GITHUB_OUTPUT
         env:
           VERSION: ${{ github.event.client_payload.version || github.event.inputs.version }}
 
-      - name: Checkout Repository
-        uses: actions/checkout@v7
+      - name: Test caddy-gen
+        run: just test
 
-      - name: Build Caddy
-        run: |
-          export CADDY_VERSION=v$VERSION
-          GOARCH=amd64 ./build.sh
-          GOARCH=arm64 ./build.sh
+      - name: Build binaries
+        run: just build ${{ steps.version.outputs.version }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -48,7 +55,7 @@ jobs:
           path: bin
 
   build-docker:
-    needs: build-caddy
+    needs: build-binaries
     runs-on: ubuntu-latest
 
     steps:
@@ -75,9 +82,7 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ env.IMAGE_NAME }}:latest,${{ env.IMAGE_NAME }}:${{ env.VERSION }}
-          build-args: CADDY_VERSION=${{ env.VERSION }}
+          tags: ${{ env.IMAGE_NAME }}:latest,${{ env.IMAGE_NAME }}:${{ needs.build-binaries.outputs.version }}
+          build-args: CADDY_VERSION=${{ needs.build-binaries.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-        env:
-          VERSION: ${{ github.event.client_payload.version || github.event.inputs.version }}

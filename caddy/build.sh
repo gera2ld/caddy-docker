@@ -1,3 +1,7 @@
+#!/usr/bin/env bash
+# Builds caddy with plugins into bin/. Run from the repo root (see justfile).
+set -euo pipefail
+
 GOOS=${GOOS:-linux}
 GOARCH=${GOARCH:-amd64}
 

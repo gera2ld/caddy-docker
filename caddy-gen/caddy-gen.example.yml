@@ -10,19 +10,14 @@ services:
       - ./sites:/etc/caddy/sites
       - caddy_data:/data
       - caddy_config:/config
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - CADDY_GEN_ENABLED=1
+      - CADDY_GEN_NETWORK=gateway
+      - CADDY_GEN_OUTFILE=/etc/caddy/sites/docker-sites.caddy
+      - CADDY_GEN_NOTIFY={"command":["caddy","reload","--config","/etc/caddy/Caddyfile"]}
     networks:
       - gateway
-
-  caddy-gen:
-    image: gera2ld/caddy-gen
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./sites:/data
-    environment:
-      - CADDY_GEN_NETWORK=gateway
-      - CADDY_GEN_OUTFILE=/data/docker-sites.caddy
-      - CADDY_GEN_NOTIFY={"containerId":"caddy","workingDir":"/etc/caddy","command":["caddy","reload"]}
 
   example-service:
     image: nginx:alpine

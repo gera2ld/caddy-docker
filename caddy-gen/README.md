@@ -4,21 +4,24 @@ Generate Caddy configuration for docker sites automatically.
 
 ## Usage
 
+caddy-gen is built into the `gera2ld/caddy` image (see the [root README](../README.md)) and runs alongside Caddy when `CADDY_GEN_ENABLED` is set.
+
 Create a Docker network for all services that are reverse-proxied by Caddy, e.g. `gateway` here.
 
-Create a `caddy-gen.yml` from `caddy-gen.example.yml`.
+See `caddy-gen.example.yml` for a full example.
 
 ```yaml
 services:
-  caddy-gen:
-    image: gera2ld/caddy-gen
+  caddy:
+    image: gera2ld/caddy
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /caddy/config:/data
+      - ./caddy:/etc/caddy
     environment:
+      - CADDY_GEN_ENABLED=1
       - CADDY_GEN_NETWORK=gateway
-      - CADDY_GEN_OUTFILE=/data/docker-sites.caddy
-      - CADDY_GEN_NOTIFY={"containerId":"caddy","workingDir":"/etc/caddy","command":["caddy","reload"]}
+      - CADDY_GEN_OUTFILE=/etc/caddy/sites/docker-sites.caddy
+      - CADDY_GEN_NOTIFY={"command":["caddy","reload","--config","/etc/caddy/Caddyfile"]}
 ```
 
 Then include the generated `docker-sites.caddy` in your Caddyfile.
@@ -50,29 +53,23 @@ Caddy config will be generated automatically to proxy `my-service.example.com` t
 
 ## Development
 
-This project is written in Go and uses Docker for containerization.
+caddy-gen is written in Go.
 
 ### Building
 
+Commands live in the root `justfile`; run them from the repo root:
+
 ```bash
-# Build the Docker image
-just build
-
-# Push the Docker image
-just push
-
-# Run the Docker container
-just run
-
-# Run locally for development
-just dev
+just build-caddy-gen  # bin/caddy-gen-linux-<arch>
+just dev              # run locally
+just test
 ```
 
 ### Environment Variables
 
 - `CADDY_GEN_NETWORK`: The Docker network to monitor (default: `gateway`)
 - `CADDY_GEN_OUTFILE`: The output file for Caddy configuration (default: `docker-sites.caddy`)
-- `CADDY_GEN_NOTIFY`: JSON configuration for notifying Caddy to reload (format: `{"containerId":"caddy","workingDir":"/etc/caddy","command":["caddy","reload"]}`)
+- `CADDY_GEN_NOTIFY`: JSON configuration for notifying Caddy to reload. Without `containerId` the command runs locally, which is what the `gera2ld/caddy` image uses: `{"command":["caddy","reload","--config","/etc/caddy/Caddyfile"]}`. With `containerId` it runs via `docker exec` in that container: `{"containerId":"caddy","workingDir":"/etc/caddy","command":["caddy","reload"]}`
 
 ### Label Format
 

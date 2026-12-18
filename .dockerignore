@@ -1,0 +1,3 @@
+*
+!bin/
+!caddy/entry-point.sh
